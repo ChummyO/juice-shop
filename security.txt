@@ -1,0 +1,5 @@
+Contact: bjoern.kimminich@owasp.org
+Expires: 2027-03-20T00:00:00Z
+Encryption: https://github.com/ChummyO/juice-shop/blob/master/SECURITY.md#encrypted-communication
+Acknowledgements: https://github.com/ChummyO/juice-shop/HALL_OF_FAME.md
+Preferred-Languages: en
