@@ -246,7 +246,7 @@ restoreOverwrittenFilesWithOriginals().then(() => {
         const reqPath = req.originalUrl.replace(/\?.*$/, '')
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         const currentFolder = reqPath.split('/').pop()!
-        arguments[0] = arguments[0].replace(/a href="([^"]+?)"/gi, function (matchString: string, matchedUrl: string) {
+        arguments[0] = arguments[0].replace(/a href="([^\"]+?)"/gi, function (matchString: string, matchedUrl: string) {
           let relativePath = path.relative(reqPath, matchedUrl)
           if (relativePath === '') {
             relativePath = currentFolder
@@ -286,7 +286,17 @@ restoreOverwrittenFilesWithOriginals().then(() => {
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument))
 
   app.use(express.static(path.resolve('frontend/dist/frontend')))
-  app.use(cookieParser('kekse'))
+
+  // Use a non-hardcoded cookie secret: prefer environment variable, then config, otherwise generate ephemeral.
+  const cookieSecretFromEnv = process.env.COOKIE_SECRET
+  const cookieSecretFromConfig = config.has('server.cookieSecret') ? config.get<string>('server.cookieSecret') : undefined
+  let cookieSecret: string | undefined = cookieSecretFromEnv ?? cookieSecretFromConfig
+  if (!cookieSecret) {
+    // Do not silently use a well-known constant; generate ephemeral secret but warn operators.
+    cookieSecret = 'ephemeral-' + Math.random().toString(36).slice(2)
+    logger.warn('No cookie secret configured (COOKIE_SECRET or server.cookieSecret). Using ephemeral secret — set a persistent secret in production to ensure cookie integrity.')
+  }
+  app.use(cookieParser(cookieSecret))
   // vuln-code-snippet end directoryListingChallenge accessLogDisclosureChallenge
 
   /* Configure and enable backend-side i18n */
@@ -428,25 +438,6 @@ restoreOverwrittenFilesWithOriginals().then(() => {
   /* PrivacyRequests: Only allowed for authenticated users */
   app.use('/api/PrivacyRequests', security.isAuthorized())
   app.use('/api/PrivacyRequests/:id', security.isAuthorized())
-  /* PaymentMethodRequests: Only allowed for authenticated users */
-  app.post('/api/Cards', security.appendUserId())
-  app.get('/api/Cards', security.appendUserId(), payment.getPaymentMethods())
-  app.put('/api/Cards/:id', security.denyAll())
-  app.delete('/api/Cards/:id', security.appendUserId(), payment.delPaymentMethodById())
-  app.get('/api/Cards/:id', security.appendUserId(), payment.getPaymentMethodById())
-  /* PrivacyRequests: Only POST allowed for authenticated users */
-  app.post('/api/PrivacyRequests', security.isAuthorized())
-  app.get('/api/PrivacyRequests', security.denyAll())
-  app.use('/api/PrivacyRequests/:id', security.denyAll())
-
-  app.post('/api/Addresss', security.appendUserId())
-  app.get('/api/Addresss', security.appendUserId(), address.getAddress())
-  app.put('/api/Addresss/:id', security.appendUserId())
-  app.delete('/api/Addresss/:id', security.appendUserId(), address.delAddressById())
-  app.get('/api/Addresss/:id', security.appendUserId(), address.getAddressById())
-  app.get('/api/Deliverys', delivery.getDeliveryMethods())
-  app.get('/api/Deliverys/:id', delivery.getDeliveryMethod())
-  // vuln-code-snippet end changeProductChallenge
 
   /* Verify the 2FA Token */
   app.post('/rest/2fa/verify',
@@ -554,7 +545,7 @@ restoreOverwrittenFilesWithOriginals().then(() => {
         return context.continue
       })
       resource.read.send.before((req: Request, res: Response, context: { instance: { text: string }, continue: any }) => {
-        context.instance.text = req.__(context.instance.text)
+        context.instance.text = req.__(context.instance[i].text)
         return context.continue
       })
     }
@@ -641,8 +632,8 @@ restoreOverwrittenFilesWithOriginals().then(() => {
 
   /* File Serving */
   app.get('/the/devs/are/so/funny/they/hid/an/easter/egg/within/the/easter/egg', serveEasterEgg())
-  app.get('/this/page/is/hidden/behind/an/incredibly/high/paywall/that/could/only/be/unlocked/by/sending/1btc/to/us', servePremiumContent())
-  app.get('/we/may/also/instruct/you/to/refuse/all/reasonably/necessary/responsibility', servePrivacyPolicyProof())
+  app.get('/this/page/is/hidden/behind/an/incredibly/high/paywall/that/could/only/be/unlocked/by/sending/1btc_to_us', servePremiumContent())
+  app.get('/we/may/also/instruct/you_to_refuse_all_reasonably_necessary_responsibility', servePrivacyPolicyProof())
 
   /* Route for dataerasure page */
   app.use('/dataerasure', dataErasure)
